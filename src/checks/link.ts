@@ -38,6 +38,18 @@ export function normalizeUrl(raw: string): URL | null {
   } catch { return null; }
 }
 
+// Brand keywords that are also everyday words. A domain containing one is weaker evidence of impersonation.
+const COMMON_WORD_KEYWORDS = new Set(['apple', 'amazon', 'steam', 'outlook', 'telegram', 'claude', 'grab', 'discord']);
+// Ordinary words within one or two letters of a brand keyword, found as false alarms in testing
+// ("finance" vs binance, "cloud" vs icloud, "telegraph" vs telegram).
+const NOT_TYPOS = new Set(['finance', 'cloud', 'clouds', 'telegraph']);
+
+/** True when a name mixes Latin, Cyrillic and Greek letters, the usual recipe for a look-alike domain. */
+function isMixedScript(s: string): boolean {
+  const scripts = [/\p{Script=Latin}/u, /\p{Script=Cyrillic}/u, /\p{Script=Greek}/u].filter((re) => re.test(s));
+  return scripts.length > 1;
+}
+
 /** Checks that need no network: the shape of the hostname itself. */
 export function analyzeHost(u: URL): { findings: Finding[]; domain: string | null; official: string | null } {
   const findings: Finding[] = [];
@@ -62,40 +74,64 @@ export function analyzeHost(u: URL): { findings: Finding[]; domain: string | nul
   if (host.includes('xn--') || hasNonAscii(unicodeHost)) {
     const sk = skeleton(uniLabel);
     const brand = BRANDS.find((b) => b.keywords.includes(sk));
-    findings.push(brand && !official
-      ? { severity: 'high', code: 'homoglyph_brand', detail: `The domain displays as "${unicodeHost}", using look-alike letters from another alphabet to imitate ${brand.name}. It is really "${host}".` }
-      : { severity: 'medium', code: 'non_ascii_domain', detail: `The domain uses non-English characters (displays as "${unicodeHost}", really "${host}"). This can be legitimate, but is also used to fake familiar names.` });
+    if (brand && !official) findings.push({ severity: 'high', code: 'homoglyph_brand', detail: `The domain displays as "${unicodeHost}", using look-alike letters from another alphabet to imitate ${brand.name}. It is really "${host}".` });
+    else if (isMixedScript(uniLabel)) findings.push({ severity: 'medium', code: 'mixed_script_domain', detail: `The domain mixes letters from different alphabets (displays as "${unicodeHost}", really "${host}"). Real names rarely do this; it is a common way to fake familiar names.` });
+    else findings.push({ severity: 'info', code: 'non_ascii_domain', detail: `The domain uses non-English characters (displays as "${unicodeHost}", really "${host}"). This is normal for sites in many languages.` });
   }
 
+  let brandHit: Finding | null = null, brandHitIsCommonWord = false;
   if (!official) {
     const rawTokens = host.split(/[.\-]/).filter(Boolean);
     const skTokens = rawTokens.map(skeleton);
     const flat = skeleton(label.replace(/-/g, ''));
+    // Typo matching only looks at the registrable name ("yahoo" in finance.yahoo.com), not at subdomains,
+    // and skips ordinary words that happen to be one or two letters from a brand.
+    const typoCandidates = [flat, ...label.split('-').filter(Boolean).map(skeleton)].filter((t) => !NOT_TYPOS.has(t));
     let hit: Finding | null = null;
+    let hitIsCommonWord = false;
     for (const b of BRANDS) {
       // The real domain pasted in front of a different one: dbs.com.sg.evil.xyz
       const embedded = b.domains.find((d) => host.startsWith(d + '.') || host.includes('.' + d + '.'));
       if (embedded) { hit = { severity: 'high', code: 'official_domain_as_subdomain', detail: `"${embedded}" appears at the start of the address, but the site you would actually visit is "${domain}". This is a classic trick to imitate ${b.name}.` }; break; }
       for (const kw of b.keywords) {
         const exact = rawTokens.includes(kw), lookalike = !exact && skTokens.includes(kw);
-        const near = kw.length >= 6 &&[flat, ...skTokens].some((t) => t !== kw && Math.abs(t.length - kw.length) <= 2 && (levenshtein(t, kw) <= (kw.length >= 8 ? 2 : 1) || isAdjacentSwap(t, kw)));
+        const common = COMMON_WORD_KEYWORDS.has(kw);
+        let typoDistance = 0;
+        if (kw.length >= 6) for (const t of typoCandidates) {
+          if (t === kw || Math.abs(t.length - kw.length) > 2) continue;
+          const d = isAdjacentSwap(t, kw) ? 1 : levenshtein(t, kw);
+          if (d <= (kw.length >= 8 ? 2 : 1) && (!typoDistance || d < typoDistance)) typoDistance = d;
+        }
+        // Where the brand sits inside a longer name: at the start or after a hyphen ("paypalsecure") is the usual
+        // phishing pattern; buried inside another word ("pineapple", "snapple") usually is not.
+        const insideAt = kw.length >= 5 ? flat.indexOf(kw) : -1;
+        const insideAtStart = insideAt === 0 || label.split('-').some((part) => skeleton(part).startsWith(kw));
         let f: Finding | null = null;
         if (lookalike) f = { severity: 'high', code: 'lookalike_spelling', detail: `"${host}" uses look-alike characters to spell "${kw}" (${b.name}), but it is not one of ${b.name}'s domains (${b.domains.slice(0, 3).join(', ')}).` };
         else if (exact) f = { severity: kw.length <= 3 ? 'medium' : 'high', code: 'brand_name_on_other_domain', detail: `The address contains "${kw}" (${b.name}) but the real site is "${domain}", which is not a known ${b.name} domain (${b.domains.slice(0, 3).join(', ')}).` };
-        else if (near) f = { severity: 'high', code: 'typo_of_brand', detail: `"${domain}" is one or two letters away from "${kw}" (${b.name}). Real domains: ${b.domains.slice(0, 3).join(', ')}.` };
-        else if (kw.length >= 5 && flat.includes(kw)) f = { severity: 'medium', code: 'brand_name_inside_domain', detail: `The domain "${domain}" contains "${kw}" (${b.name}) but is not a known ${b.name} domain.` };
-        if (f && (!hit || WEIGHT[f.severity] > WEIGHT[hit.severity])) hit = f;
+        else if (typoDistance) f = { severity: typoDistance === 1 ? 'high' : 'medium', code: 'typo_of_brand', detail: `"${domain}" is ${typoDistance === 1 ? 'one letter' : 'two letters'} away from "${kw}" (${b.name}). Real domains: ${b.domains.slice(0, 3).join(', ')}.` };
+        else if (insideAt >= 0) f = { severity: common && !insideAtStart ? 'low' : 'medium', code: 'brand_name_inside_domain', detail: `The domain "${domain}" contains "${kw}" (${b.name}) but is not a known ${b.name} domain.` };
+        if (f && (!hit || WEIGHT[f.severity] > WEIGHT[hit.severity])) { hit = f; hitIsCommonWord = common && (exact || insideAt >= 0) && !lookalike; }
       }
       if (hit?.severity === 'high') break;
     }
     if (hit) findings.push(hit);
+    brandHit = hit; brandHitIsCommonWord = hitIsCommonWord;
   }
 
   if (SHORTENERS.has(domain)) findings.push({ severity: 'low', code: 'url_shortener', detail: `"${domain}" is a link shortener, which hides the real destination.` });
   if (RISKY_TLDS.has(p.publicSuffix.split('.').pop()!)) findings.push({ severity: 'low', code: 'cheap_tld', detail: `Domains ending in ".${p.publicSuffix}" are cheap and heavily used for scams (many legitimate sites use them too).` });
   if ((p.subdomain ?? '').split('.').filter(Boolean).length >= 4) findings.push({ severity: 'low', code: 'many_subdomains', detail: 'Unusually long chain of subdomains, often used to push the real domain out of view.' });
-  if ((label.match(/-/g) ?? []).length >= 3) findings.push({ severity: 'low', code: 'many_hyphens', detail: 'The domain has many hyphens, a common pattern in throwaway scam domains.' });
-  if (/(login|verify|secure|account|update|wallet|support|signin|banking|refund|claim)/i.test(label) && !official) findings.push({ severity: 'low', code: 'bait_words_in_domain', detail: 'The domain name itself contains words like "login", "verify" or "secure", which real companies rarely put in their domain.' });
+  // Count hyphens in the readable name: the "xn--" encoding of non-English names adds hyphens of its own.
+  if ((domainToUnicode(label).match(/-/g) ?? []).length >= 3) findings.push({ severity: 'low', code: 'many_hyphens', detail: 'The domain has many hyphens, a common pattern in throwaway scam domains.' });
+  if (/(login|verify|secure|account|update|wallet|support|signin|banking|refund|claim|renew|unlock|recover)/i.test(label) && !official) findings.push({ severity: 'low', code: 'bait_words_in_domain', detail: 'The domain name itself contains words like "login", "verify" or "secure", which real companies rarely put in their domain.' });
+
+  // A brand keyword that is also an everyday word ("apple-pie-recipes.com", "steamboat.com.sg") is weak evidence
+  // on its own. Lower it one step, but only when nothing else about the domain looks wrong.
+  if (brandHit && brandHitIsCommonWord && !findings.some((f) => f !== brandHit && f.severity !== 'info')) {
+    brandHit.severity = brandHit.severity === 'high' ? 'medium' : 'low';
+    brandHit.detail += ' This word is also an ordinary word, so it may be unrelated to the brand.';
+  }
 
   return { findings, domain, official: official?.name ?? null };
 }

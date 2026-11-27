@@ -80,7 +80,9 @@ Please read these before relying on it.
 
 - **`no_red_flags` is not "safe".** A brand-new scam on a clean-looking domain can pass every check.
 - The brand list is short (about 35 brands, weighted to Singapore). Brands outside it get fewer checks.
-- Companies own domains that are not in the list or on Wikidata, so `mismatch` means "not confirmed", not "definitely fake". Expect some false alarms, e.g. a legitimate site whose name contains a brand name.
+- Companies own domains that are not in the list or on Wikidata, so `mismatch` means "not confirmed", not "definitely fake".
+- Expect some false alarms, mostly legitimate sites whose name contains a brand name (`claude-monet.com`, `netflixtechblog.com`) or is two letters from one (`metabase.com`). In a small hand-picked set of 126 real hostnames, 10 are still rated `suspicious` or `high_risk` by the name checks alone. In a hand-picked set of 45 phishing-style names, 38 are rated `high_risk`, 6 `suspicious`, and 1 is missed (`gmaii.com`). These are informal checks, not a benchmark.
+- Brand names that are also everyday words (apple, amazon, steam, telegram, claude) count for less when nothing else about the domain looks wrong.
 - Wikidata is community-edited and name searches can return a different organisation with a similar name.
 - Domain age is unavailable for registries without RDAP (including `.sg`).
 - Package checks read registry metadata only. The code inside a package is not scanned.

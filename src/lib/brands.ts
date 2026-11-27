@@ -3,11 +3,11 @@
 export type Brand = { name: string; domains: string[]; keywords: string[] };
 
 export const BRANDS: Brand[] = [
-  { name: 'PayPal', domains: ['paypal.com', 'paypal.me'], keywords: ['paypal'] },
+  { name: 'PayPal', domains: ['paypal.com', 'paypal.me', 'paypalobjects.com'], keywords: ['paypal'] },
   { name: 'Google', domains: ['google.com', 'google.com.sg', 'gmail.com', 'youtube.com', 'goo.gl', 'google.dev'], keywords: ['google', 'gmail'] },
   { name: 'Microsoft', domains: ['microsoft.com', 'live.com', 'outlook.com', 'office.com', 'microsoftonline.com', 'office365.com', 'azure.com'], keywords: ['microsoft', 'outlook', 'office365'] },
-  { name: 'Apple', domains: ['apple.com', 'icloud.com'], keywords: ['apple', 'icloud'] },
-  { name: 'Amazon', domains: ['amazon.com', 'amazon.sg', 'amazon.co.uk', 'amazon.com.au', 'aws.amazon.com', 'amazonaws.com'], keywords: ['amazon'] },
+  { name: 'Apple', domains: ['apple.com', 'icloud.com'], keywords: ['apple', 'appleid', 'icloud'] },
+  { name: 'Amazon', domains: ['amazon.com', 'amazon.sg', 'amazon.co.uk', 'amazon.com.au', 'amazon.de', 'amazon.co.jp', 'amazon.in', 'amazon.ca', 'amazon.fr', 'amazon.it', 'amazon.es', 'aws.amazon.com', 'amazonaws.com'], keywords: ['amazon'] },
   { name: 'Facebook', domains: ['facebook.com', 'fb.com', 'meta.com', 'messenger.com'], keywords: ['facebook'] },
   { name: 'Instagram', domains: ['instagram.com'], keywords: ['instagram'] },
   { name: 'WhatsApp', domains: ['whatsapp.com', 'wa.me'], keywords: ['whatsapp'] },
@@ -18,10 +18,10 @@ export const BRANDS: Brand[] = [
   { name: 'Discord', domains: ['discord.com', 'discord.gg', 'discordapp.com'], keywords: ['discord'] },
   { name: 'Steam', domains: ['steampowered.com', 'steamcommunity.com'], keywords: ['steam', 'steamcommunity', 'steampowered'] },
   { name: 'Roblox', domains: ['roblox.com'], keywords: ['roblox'] },
-  { name: 'GitHub', domains: ['github.com', 'github.io', 'githubusercontent.com'], keywords: ['github'] },
+  { name: 'GitHub', domains: ['github.com', 'github.io', 'githubusercontent.com', 'githubstatus.com'], keywords: ['github'] },
   { name: 'OpenAI / ChatGPT', domains: ['openai.com', 'chatgpt.com'], keywords: ['openai', 'chatgpt'] },
   { name: 'Anthropic / Claude', domains: ['anthropic.com', 'claude.ai', 'claude.com'], keywords: ['anthropic', 'claude'] },
-  { name: 'Binance', domains: ['binance.com'], keywords: ['binance'] },
+  { name: 'Binance', domains: ['binance.com', 'binance.us'], keywords: ['binance'] },
   { name: 'Coinbase', domains: ['coinbase.com'], keywords: ['coinbase'] },
   { name: 'MetaMask', domains: ['metamask.io'], keywords: ['metamask'] },
   { name: 'DHL', domains: ['dhl.com'], keywords: ['dhl'] },
@@ -35,8 +35,8 @@ export const BRANDS: Brand[] = [
   { name: 'SingPost', domains: ['singpost.com'], keywords: ['singpost'] },
   { name: 'CPF Board', domains: ['cpf.gov.sg'], keywords: ['cpf'] },
   { name: 'IRAS', domains: ['iras.gov.sg'], keywords: ['iras'] },
-  { name: 'Shopee', domains: ['shopee.sg', 'shopee.com', 'shopee.com.my', 'shopee.co.id'], keywords: ['shopee'] },
-  { name: 'Lazada', domains: ['lazada.sg', 'lazada.com', 'lazada.com.my'], keywords: ['lazada'] },
+  { name: 'Shopee', domains: ['shopee.sg', 'shopee.com', 'shopee.com.my', 'shopee.co.id', 'shopee.vn', 'shopee.ph', 'shopee.co.th', 'shopee.tw'], keywords: ['shopee'] },
+  { name: 'Lazada', domains: ['lazada.sg', 'lazada.com', 'lazada.com.my', 'lazada.vn', 'lazada.co.th', 'lazada.com.ph', 'lazada.co.id'], keywords: ['lazada'] },
   { name: 'Grab', domains: ['grab.com'], keywords: ['grab'] },
   { name: 'Singtel', domains: ['singtel.com'], keywords: ['singtel'] },
 ];

@@ -89,5 +89,29 @@ for (const [url, want, code] of offline) {
   expect(`host ${url}`, `${r.verdict} [${codes}]`, r.verdict === want && (!code || codes.includes(code)));
 }
 
+// ---- false alarms: real sites that used to be flagged and must not be any more
+const realSites = [
+  'finance.yahoo.com', 'cloud.oracle.com', 'www.telegraph.co.uk', 'cloud.com', 'www.pineapple.com', 'steamboat.com.sg',
+  'www.applebees.com', 'www.snapple.com', 'www.steampunk.org', 'www.outlookindia.com', 'www.amazonrainforest.org',
+  'www.githubstatus.com', 'www.paypalobjects.com', 'www.binance.us', 'www.lazada.vn', 'www.amazon.de',
+  'xn--bcher-kva.de', 'xn--fiqs8s.cn', 'xn--e1afmkfd.xn--p1ai',
+];
+for (const host of realSites) {
+  const r = await checkLink(`https://${host}`, { network: false });
+  const codes = r.findings.filter((f) => f.severity !== 'info').map((f) => f.code).join(',');
+  expect(`real site ${host}`, `${r.verdict} [${codes}]`, r.verdict === 'no_red_flags' || r.verdict === 'known_official_domain');
+}
+
+// ---- and the fixes must not hide real phishing patterns
+const phishing = [
+  'paypal-secure.com', 'paypai.com', 'googel.com', 'amazon-account-update.com', 'apple-id-verify.com', 'appleid-support.xyz',
+  'icloud-find.top', 'rnicrosoft.com', 'netfiix.com', 'steamcornmunity.com', 'telegram-premium.xyz', 'outlook-mail-login.com',
+  'faceb00k.com', 'lnstagram.com', 'claude-ai-login.com', 'grab-rewards.top', 'appleid.com', 'amazon.verify-account.xyz',
+];
+for (const host of phishing) {
+  const r = await checkLink(`https://${host}`, { network: false });
+  expect(`phishing ${host}`, `${r.verdict} [${r.findings.map((f) => f.code).join(',')}]`, r.verdict === 'high_risk');
+}
+
 console.log(failed ? `\n${failed} FAILED` : '\nall passed');
 process.exit(failed ? 1 : 0);
